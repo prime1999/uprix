@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Champion emerald stone">
+  <defs>
+    <polygon id="shape" points="42.00,14.00 86.00,14.00 102.00,30.00 102.00,88.00 86.00,104.00 42.00,104.00 26.00,88.00 26.00,30.00"/>
+    <clipPath id="clip"><use href="#shape"/></clipPath>
+    <linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#044e28"/><stop offset="1" stop-color="#011a10"/></linearGradient>
+    <radialGradient id="vig" cx="50%" cy="45%" r="62%"><stop offset="0.6" stop-color="#012010" stop-opacity="0"/><stop offset="1" stop-color="#012010" stop-opacity="0.4"/></radialGradient>
+    <radialGradient id="spec" cx="0.3" cy="0.2" r="0.45"><stop offset="0" stop-color="#fff" stop-opacity="0.55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g fill="url(#side)"><use href="#shape" y="3"/><use href="#shape" y="5"/><use href="#shape" y="7"/></g>
+  <g>
+    <polygon points="42.00,14.00 86.00,14.00 80.00,27.00 48.00,27.00" fill="#4edf8d" stroke="#4edf8d" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="86.00,14.00 102.00,30.00 91.00,38.00 80.00,27.00" fill="#034825" stroke="#034825" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="102.00,30.00 102.00,88.00 91.00,80.00 91.00,38.00" fill="#0fa154" stroke="#0fa154" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="102.00,88.00 86.00,104.00 80.00,91.00 91.00,80.00" fill="#011a10" stroke="#011a10" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="86.00,104.00 42.00,104.00 48.00,91.00 80.00,91.00" fill="#011a10" stroke="#011a10" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="42.00,104.00 26.00,88.00 37.00,80.00 48.00,91.00" fill="#011a10" stroke="#011a10" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="26.00,88.00 26.00,30.00 37.00,38.00 37.00,80.00" fill="#3fd180" stroke="#3fd180" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="26.00,30.00 42.00,14.00 48.00,27.00 37.00,38.00" fill="#c8ffe0" stroke="#c8ffe0" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="48.00,27.00 80.00,27.00 74.00,40.00 54.00,40.00" fill="#3fd07f" stroke="#3fd07f" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="80.00,27.00 91.00,38.00 80.00,46.00 74.00,40.00" fill="#0c8b48" stroke="#0c8b48" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="91.00,38.00 91.00,80.00 80.00,72.00 80.00,46.00" fill="#c4fedd" stroke="#c4fedd" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="91.00,80.00 80.00,91.00 74.00,78.00 80.00,72.00" fill="#0c8e4a" stroke="#0c8e4a" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="80.00,91.00 48.00,91.00 54.00,78.00 74.00,78.00" fill="#6de8a3" stroke="#6de8a3" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="48.00,91.00 37.00,80.00 48.00,72.00 54.00,78.00" fill="#aef8cf" stroke="#aef8cf" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="37.00,80.00 37.00,38.00 48.00,46.00 48.00,72.00" fill="#c8ffe0" stroke="#c8ffe0" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="37.00,38.00 48.00,27.00 54.00,40.00 48.00,46.00" fill="#022415" stroke="#022415" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="54.00,40.00 74.00,40.00 80.00,46.00 48.00,46.00" fill="#012113" stroke="#012113" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="48.00,46.00 80.00,46.00 80.00,72.00 48.00,72.00" fill="#39cb7a" stroke="#39cb7a" stroke-width="0.5" stroke-linejoin="round"/>
+    <polygon points="48.00,72.00 80.00,72.00 74.00,78.00 54.00,78.00" fill="#48d988" stroke="#48d988" stroke-width="0.5" stroke-linejoin="round"/>
+  </g>
+  <g clip-path="url(#clip)">
+    <rect width="128" height="128" fill="url(#vig)"/>
+    <rect width="128" height="128" fill="url(#spec)"/>
+  </g>
+  <use href="#shape" fill="none" stroke="#d4ffe6" stroke-opacity="0.7" stroke-width="1.1" stroke-linejoin="round"/>
+  <path d="M52.0 32.5 l1.6 3.8 3.8 1.6 -3.8 1.6 -1.6 3.8 -1.6 -3.8 -3.8 -1.6 3.8 -1.6z" fill="#fff" opacity="0.95"/><path d="M88.0 89.0 l0.9 2.1 2.1 0.9 -2.1 0.9 -0.9 2.1 -0.9 -2.1 -2.1 -0.9 2.1 -0.9z" fill="#fff" opacity="0.80"/>
+</svg>

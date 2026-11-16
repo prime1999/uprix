@@ -114,21 +114,22 @@ export async function GET(request: Request) {
         .from("participants")
         .select(
           `
-            id,
-            room_id,
-            room_status,
-            full_name,
-            email,
-            phone,
-            goal,
-            is_admin,
-            admin_role,
-            status_reason,
-            status_changed_at,
-            timezone,
-            grace_slots_used,
-            eviction_stage
-          `,
+    id,
+    room_id,
+    room_status,
+    full_name,
+    email,
+    phone,
+    goal,
+    is_admin,
+    admin_role,
+    status_reason,
+    status_changed_at,
+    timezone,
+    grace_slots_used,
+    eviction_stage,
+    streak_badges
+  `,
         )
         .eq("user_id", user.sub)
         .maybeSingle(),
@@ -209,15 +210,17 @@ export async function GET(request: Request) {
     const nowTimestamp = now.getTime();
     const todayString = getDateInTimezone(now, timezone);
 
-    // 6. Fetch today's submission, activity, violations, and fines.
+    // 6. Fetch today's submission, historical activity,
+    // violations, and fines.
     const [
       todaySubmissionResult,
       submissionActivityResult,
+      partnerReviewActivityResult,
       violationResult,
       fineResult,
       fineCountResult,
     ] = await Promise.all([
-      // Today's submission.
+      // Today's own task submission.
       supabase
         .from("submissions")
         .select("id")
@@ -225,7 +228,7 @@ export async function GET(request: Request) {
         .eq("submission_date", todayString)
         .maybeSingle(),
 
-      // Submission activity within the room period.
+      // Historical own task submissions within the room period.
       supabase
         .from("submissions")
         .select("submission_date")
@@ -233,6 +236,16 @@ export async function GET(request: Request) {
         .gte("submission_date", room.start_date)
         .lte("submission_date", room.end_date)
         .order("submission_date", { ascending: true }),
+
+      // Historical partner reviews authored by this participant.
+      // These are the reviews the participant submitted for their partner.
+      supabase
+        .from("partner_reviews")
+        .select("review_date")
+        .eq("reviewer_id", participant.id)
+        .gte("review_date", room.start_date)
+        .lte("review_date", room.end_date)
+        .order("review_date", { ascending: true }),
 
       // Count unresolved violations in the current room.
       supabase
@@ -262,6 +275,7 @@ export async function GET(request: Request) {
     if (
       todaySubmissionResult.error ||
       submissionActivityResult.error ||
+      partnerReviewActivityResult.error ||
       violationResult.error ||
       fineResult.error ||
       fineCountResult.error
@@ -269,6 +283,7 @@ export async function GET(request: Request) {
       console.error("Dashboard activity/fine query errors:", {
         todaySubmissionError: todaySubmissionResult.error,
         activityError: submissionActivityResult.error,
+        partnerReviewActivityError: partnerReviewActivityResult.error,
         violationError: violationResult.error,
         fineError: fineResult.error,
         fineCountError: fineCountResult.error,
@@ -478,7 +493,7 @@ export async function GET(request: Request) {
           reportSubmitted: reviewerReportSubmitted,
         }
       : null;
-
+    console.log({ streak: participant.streak_badges });
     // 10. Return the dashboard response.
     return NextResponse.json(
       {
@@ -505,6 +520,7 @@ export async function GET(request: Request) {
           statusChangedAt: participant.status_changed_at,
           graceSlotsUsed: participant.grace_slots_used,
           eviction_stage: participant.eviction_stage,
+          streakBadges: participant.streak_badges ?? [],
         },
 
         room: {
@@ -533,9 +549,18 @@ export async function GET(request: Request) {
         reviewer,
 
         submissionActivity: {
+          // Dates on which the participant submitted their own tasks.
           dates:
             submissionActivityResult.data?.map(
               (submission) => submission.submission_date,
+            ) ?? [],
+
+          // Dates on which the participant submitted partner reviews.
+          // The heatmap combines these with `dates` to calculate
+          // qualifying streak days.
+          partnerReviewDates:
+            partnerReviewActivityResult.data?.map(
+              (review) => review.review_date,
             ) ?? [],
         },
 

@@ -1,22 +1,28 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+
 import {
   useResultRoomDashboard,
   useCreateResultRoomSubmission,
   useCreatePartnerReport,
 } from "@/lib/queries/result-room";
+
 import type { SubmissionPayload } from "./submission/SubmissionForm";
+
 import {
   getParticipantTimezone,
   getDailySubmissionDeadline,
   getPartnerReportDeadline,
 } from "@/lib/result-room/deadlines";
+
 import SubmissionForm from "./submission/SubmissionForm";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+
 import SubmissionUploading from "./submission/submissionUploading";
 import SubmissionSuccess from "./submission/submissionSuccess";
 import SubmissionError from "./submission/submissionError";
+
 import SubmitReportForm from "./reports/submitReportForm";
 import SubmitReportUploading from "./reports/submitReportUploading";
 import SubmitReportSuccess from "./reports/submitReportSuccess";
@@ -24,22 +30,31 @@ import SubmitReportError from "./reports/submitReportError";
 
 import SubmissionViewModal from "./modals/SubmissionViewModal";
 import PartnerReportViewModal from "./modals/TodayReportModal";
+
 import UpdateSubmissionModal from "@/components/result-room/dashboard/modals/UpdateSubmissionModal";
 import UpdatePartnerReportModal from "@/components/result-room/dashboard/reports/update/UpdatePartnerReportModal";
+
 import StreakCard from "./StreakCard";
 import TimelinePair from "./TImelinePair";
+
 import { useResultRoomStore } from "@/lib/stores/result-room-store";
 import { UprixLoadingScreen } from "@/components/branding/UprixLoadingScreen";
+
 import PartnerProfileCard from "./cards/PartnerProfileCard";
+
 import {
   PartnerCheckCard,
   TaskSubmissionCard,
   type WindowState,
 } from "./cards/CheckIn";
+
 import { buildHeatmapData } from "@/lib/result-room/build-heatmap";
 import { computeStats, flattenDays } from "./Streak";
+
 import ProgressHeroCard from "./ProgressHeroCard";
+
 import { formatDateWithOrdinal, getGreeting, getFirstName } from "@/lib/helper";
+
 import LockedDashboard from "./LockedDashboard";
 import QuoteDisplay from "./QuoteDisplay";
 
@@ -57,6 +72,7 @@ type Participant = {
   statusReason: string | null;
   statusChangedAt: string | null;
   eviction_stage: string | null;
+  streakBadges?: number[];
 };
 
 type ParticipantResponse = {
@@ -89,6 +105,7 @@ type ReportErrorDetails = {
 
 function formatCountdown(milliseconds: number): string {
   const totalSeconds = Math.max(Math.floor(milliseconds / 1000), 0);
+
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
@@ -107,9 +124,8 @@ function formatCountdown(milliseconds: number): string {
 /**
  * Turns a deadline into what the cards need to know.
  *
- * null means the participant's timezone and clock aren't ready yet, so we
- * can't say whether the window is open. (Before, that moment looked like
- * "closed", which flashed a "Submission Closed" button on every page load.)
+ * null means the participant's timezone and clock aren't ready yet,
+ * so we can't say whether the window is open.
  */
 function getWindowState(deadline: { isOpen: boolean } | null): WindowState {
   if (!deadline) return "loading";
@@ -148,28 +164,25 @@ function getTodayInTimezone(timezone: string, date: Date): string {
 const ResultRoomDashboard = () => {
   const {
     data: dashboardData,
-    isPending,
     isError,
     error: dashboardError,
-    status,
-    fetchStatus,
   } = useResultRoomDashboard();
 
   const submissionMutation = useCreateResultRoomSubmission();
   const partnerReportMutation = useCreatePartnerReport();
 
-  /**
-   * Read only the calculated room progress from Zustand.
-   */
+  /* ------------------------------------------------------------------------ */
+  /* Room progress                                                            */
+  /* ------------------------------------------------------------------------ */
+
   const roomProgress = useResultRoomStore((state) => state.roomProgress);
 
-  /**
-   * Safe fallback while the dashboard data is
-   * still loading.
-   */
   const currentDay = roomProgress?.currentDay ?? 0;
-
   const totalDays = roomProgress?.totalDays ?? 90;
+
+  /* ------------------------------------------------------------------------ */
+  /* Streak calculation                                                       */
+  /* ------------------------------------------------------------------------ */
 
   const streakStats = useMemo(() => {
     const room = dashboardData?.room;
@@ -182,6 +195,7 @@ const ResultRoomDashboard = () => {
       startDate: room.startDate,
       endDate: room.endDate,
       submissionDates: dashboardData.submissionActivity.dates,
+      partnerReviewDates: dashboardData.submissionActivity.partnerReviewDates,
     });
 
     const stats = computeStats(flattenDays(weeks));
@@ -197,6 +211,7 @@ const ResultRoomDashboard = () => {
   /* ------------------------------------------------------------------------ */
 
   const [submissionDialogOpen, setSubmissionDialogOpen] = useState(false);
+
   const [submissionView, setSubmissionView] = useState<SubmissionView>("form");
 
   /** The "view report" modal (your report on your partner). */
@@ -223,6 +238,7 @@ const ResultRoomDashboard = () => {
   /* ------------------------------------------------------------------------ */
 
   const [reportDialogOpen, setReportDialogOpen] = useState(false);
+
   const [reportView, setReportView] = useState<ReportView>("form");
 
   const [reportError, setReportError] = useState<ReportErrorDetails | null>(
@@ -230,6 +246,7 @@ const ResultRoomDashboard = () => {
   );
 
   const [reportComment, setReportComment] = useState("");
+
   const [reportSubmittedOnTime, setReportSubmittedOnTime] = useState<
     boolean | null
   >(null);
@@ -237,7 +254,7 @@ const ResultRoomDashboard = () => {
   const [reportSubmitting, setReportSubmitting] = useState(false);
 
   /* ------------------------------------------------------------------------ */
-  /* Participant submission modal state                                           */
+  /* Participant submission modal state                                      */
   /* ------------------------------------------------------------------------ */
 
   const [participantSubmissionDialogOpen, setParticipantSubmissionDialogOpen] =
@@ -248,11 +265,12 @@ const ResultRoomDashboard = () => {
   /* ------------------------------------------------------------------------ */
 
   const [participant, setParticipant] = useState<Participant | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   /* ------------------------------------------------------------------------ */
-  /* Time                                                                      */
+  /* Time                                                                     */
   /* ------------------------------------------------------------------------ */
 
   const [timezone, setTimezone] = useState<string | null>(null);
@@ -499,7 +517,7 @@ const ResultRoomDashboard = () => {
   };
 
   /* ------------------------------------------------------------------------ */
-  /* Opening the dialogs from the check-in cards                              */
+  /* Opening dialogs from check-in cards                                      */
   /* ------------------------------------------------------------------------ */
 
   const openSubmissionDialog = () => handleSubmissionDialogOpenChange(true);
@@ -509,15 +527,6 @@ const ResultRoomDashboard = () => {
     setReportError(null);
     setReportDialogOpen(true);
   };
-
-  /**
-   * TODO: editing.
-   *
-   * For now Edit opens the same form as Submit. The forms start empty and
-   * save through the "create" mutations, so a real edit needs an update
-   * endpoint and a form that is filled with what was sent before.
-   */
-  const handleEditReport = () => openReportDialog();
 
   /* ------------------------------------------------------------------------ */
   /* Loading state                                                            */
@@ -551,36 +560,11 @@ const ResultRoomDashboard = () => {
     return null;
   }
 
-  // /* ------------------------------------------------------------------------ */
-  // /* Non-active participant                                                   */
-  // /* ------------------------------------------------------------------------ */
-
-  // if (participant.room_status !== "active") {
-  //   return (
-  //     <main className="min-h-screen">
-  //       <div className="flex min-h-screen items-center justify-center">
-  //         <div className="text-center">
-  //           <h1 className="text-xl font-semibold">
-  //             Result Room access unavailable
-  //           </h1>
-
-  //           <p className="mt-2 text-sm text-muted-foreground">
-  //             Your current Result Room status is{" "}
-  //             <span className="font-medium">{participant.room_status}</span>.
-  //           </p>
-  //         </div>
-  //       </div>
-  //     </main>
-  //   );
-  // }
   /* ------------------------------------------------------------------------ */
-  /* For locked participant dashboard                                         */
+  /* Locked participant dashboard                                             */
   /* ------------------------------------------------------------------------ */
 
-  if (
-    participant.room_status !== "active"
-    //participant.eviction_stage === "LOCKED"
-  ) {
+  if (participant.room_status !== "active") {
     return <LockedDashboard />;
   }
 
@@ -613,6 +597,7 @@ const ResultRoomDashboard = () => {
                 <p className="text-sm text-gray-700">
                   {formatDateWithOrdinal()}
                 </p>
+
                 <h6 className="font-semibold text-lg capitalize mt-1">
                   {getGreeting()},{" "}
                   {getFirstName(
@@ -620,20 +605,47 @@ const ResultRoomDashboard = () => {
                   )}
                 </h6>
               </div>
+
               <ProgressHeroCard
                 currentDay={currentDay}
                 totalDays={totalDays}
                 goal={dashboardData.participant?.goal ?? participant.goal}
                 streak={streakStats.current}
                 daysSubmitted={streakStats.submitted}
+                earnedBadges={
+                  participant.streakBadges ??
+                  dashboardData.participant?.streakBadges ??
+                  []
+                }
                 gender={dashboardData.profile?.gender}
               />
+
               {/* Quotes */}
               <QuoteDisplay intervalMs={12000} />
+
+              {/* Streak and badges */}
               <StreakCard
                 startDate={dashboardData.room.startDate}
                 endDate={dashboardData.room.endDate}
                 submissionDates={dashboardData.submissionActivity.dates}
+                partnerReviewDates={
+                  dashboardData.submissionActivity.partnerReviewDates
+                }
+                streakBadges={
+                  participant.streakBadges ??
+                  dashboardData.participant?.streakBadges ??
+                  []
+                }
+                onStreakBadgesUpdated={(badges) => {
+                  setParticipant((previous) =>
+                    previous
+                      ? {
+                          ...previous,
+                          streakBadges: badges,
+                        }
+                      : previous,
+                  );
+                }}
               />
 
               {/* Today's check-in */}
@@ -676,6 +688,7 @@ const ResultRoomDashboard = () => {
               </div>
 
               <PartnerProfileCard date={today} />
+
               <TimelinePair
                 slots={
                   dashboardData.participant !== null &&
@@ -692,8 +705,9 @@ const ResultRoomDashboard = () => {
       </main>
 
       {/* ------------------------------------------------------------------ */}
-      {/* Daily submission dialog                                             */}
+      {/* Daily submission dialog                                            */}
       {/* ------------------------------------------------------------------ */}
+
       <Dialog
         open={submissionDialogOpen}
         onOpenChange={handleSubmissionDialogOpenChange}
@@ -743,8 +757,9 @@ const ResultRoomDashboard = () => {
       </Dialog>
 
       {/* ------------------------------------------------------------------ */}
-      {/* Partner report dialog                                               */}
+      {/* Partner report dialog                                              */}
       {/* ------------------------------------------------------------------ */}
+
       <Dialog
         open={reportDialogOpen}
         onOpenChange={handleReportDialogOpenChange}
@@ -782,8 +797,9 @@ const ResultRoomDashboard = () => {
       </Dialog>
 
       {/* ------------------------------------------------------------------ */}
-      {/* Reusable participant submission modal                                  */}
+      {/* Participant submission modal                                      */}
       {/* ------------------------------------------------------------------ */}
+
       <SubmissionViewModal
         isOpen={participantSubmissionDialogOpen}
         onClose={() => setParticipantSubmissionDialogOpen(false)}
@@ -795,14 +811,17 @@ const ResultRoomDashboard = () => {
         isOpen={partnerReportDialogOpen}
         onClose={() => setPartnerReportDialogOpen(false)}
       />
+
       {/* ------------------------------------------------------------------ */}
-      {/* Reusable participant update modals                                 */}
+      {/* Participant update modals                                         */}
       {/* ------------------------------------------------------------------ */}
+
       <UpdateSubmissionModal
         isOpen={isEditOpen}
         onClose={() => setIsEditOpen(false)}
         date={today}
       />
+
       <UpdatePartnerReportModal
         isOpen={isEditReportOpen}
         onClose={() => setIsEditReportOpen(false)}

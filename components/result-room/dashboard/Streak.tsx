@@ -1,19 +1,15 @@
 "use client";
 
-import { buildHeatmapData } from "@/lib/result-room/build-heatmap";
+import {
+  buildHeatmapData,
+  type HeatmapCell,
+} from "@/lib/result-room/build-heatmap";
+
 import DayDisc from "./DayDisc";
 
 /* -------------------------------------------------------------------------- */
-/* Types (the cells returned by buildHeatmapData)                             */
+/* Types                                                                      */
 /* -------------------------------------------------------------------------- */
-
-export interface HeatmapCell {
-  /** YYYY-MM-DD */
-  date: string;
-  submitted: boolean;
-  future: boolean;
-  isToday: boolean;
-}
 
 /** One calendar week, Monday first. Days outside the room are null. */
 export type HeatmapWeek = (HeatmapCell | null)[];
@@ -52,18 +48,22 @@ export const formatFullDate = (date: string) =>
   });
 
 export const STATE_LABEL: Record<DayState, string> = {
-  submitted: "Evidence submitted",
-  today: "Today, not submitted yet",
-  missed: "No submission",
+  submitted: "Both activities completed",
+  today: "Today, activities incomplete",
+  missed: "No qualifying streak activity",
   upcoming: "Upcoming",
   empty: "Outside the room dates",
 };
 
 export function dayState(cell: HeatmapCell | null): DayState {
   if (!cell) return "empty";
-  if (cell.isToday) return "today";
+
+  // Both activities completed, including when completed today.
   if (cell.submitted) return "submitted";
+
+  if (cell.isToday) return "today";
   if (cell.future) return "upcoming";
+
   return "missed";
 }
 
@@ -71,24 +71,35 @@ export function dayState(cell: HeatmapCell | null): DayState {
 export function flattenDays(weeks: HeatmapWeek[]): HeatmapCell[] {
   return weeks
     .flat()
-    .filter((cell): cell is HeatmapCell => !!cell)
+    .filter((cell): cell is HeatmapCell => cell !== null)
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** The week to show on the dashboard: this week, or the latest one that has started. */
+/**
+ * The week to show on the dashboard:
+ * this week, or the latest one that has started.
+ */
 export function pickWeek(weeks: HeatmapWeek[]): number {
   const thisWeek = weeks.findIndex((week) =>
     week.some((cell) => cell?.isToday),
   );
+
   if (thisWeek >= 0) return thisWeek;
 
   let latest = -1;
+
   weeks.forEach((week, index) => {
-    if (week.some((cell) => cell && !cell.future)) latest = index;
+    if (week.some((cell) => cell && !cell.future)) {
+      latest = index;
+    }
   });
 
   return latest >= 0 ? latest : 0;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Streak statistics                                                         */
+/* -------------------------------------------------------------------------- */
 
 export function computeStats(days: HeatmapCell[]) {
   let best = 0;
@@ -100,17 +111,23 @@ export function computeStats(days: HeatmapCell[]) {
   for (const day of days) {
     if (!day.future) elapsed++;
 
+    // submitted now means BOTH activities were completed.
     if (day.submitted) {
       submitted++;
       run++;
+
       if (run > best) best = run;
     } else {
       run = 0;
-      if (!day.future && !day.isToday) missed++;
+
+      // Today is not counted as missed until the day has passed.
+      if (!day.future && !day.isToday) {
+        missed++;
+      }
     }
   }
 
-  // Current streak: count back from today (or the last day that has happened).
+  /* Current streak: count back from today or the latest elapsed day. */
   let start = days.findIndex((day) => day.isToday);
 
   if (start === -1) {
@@ -122,11 +139,19 @@ export function computeStats(days: HeatmapCell[]) {
     }
   }
 
-  // Today isn't over yet, so not having submitted doesn't break the streak.
-  if (start >= 0 && days[start].isToday && !days[start].submitted) start -= 1;
+  /*
+   * Today is not over yet.
+   * If both activities are not complete, preserve the streak from yesterday.
+   */
+  if (start >= 0 && days[start].isToday && !days[start].submitted) {
+    start -= 1;
+  }
 
   let current = 0;
-  for (let i = start; i >= 0 && days[i].submitted; i--) current++;
+
+  for (let i = start; i >= 0 && days[i].submitted; i--) {
+    current++;
+  }
 
   return {
     current,
@@ -142,11 +167,17 @@ export function computeStats(days: HeatmapCell[]) {
 
 export type StreakStats = ReturnType<typeof computeStats>;
 
+/* -------------------------------------------------------------------------- */
+/* Month grouping                                                             */
+/* -------------------------------------------------------------------------- */
+
 export interface MonthGroup {
   key: string;
   label: string;
-  /** Empty cells before day 1 so the weekdays line up (Monday first). */
+
+  /** Empty cells before day 1 so weekdays line up (Monday first). */
   offset: number;
+
   days: HeatmapCell[];
   hasToday: boolean;
 }
@@ -176,35 +207,55 @@ export function groupByMonth(days: HeatmapCell[]): MonthGroup[] {
     }
 
     group.days.push(day);
-    if (day.isToday) group.hasToday = true;
+
+    if (day.isToday) {
+      group.hasToday = true;
+    }
   }
 
   return [...groups.values()];
 }
 
+/* -------------------------------------------------------------------------- */
+/* Heatmap component                                                          */
+/* -------------------------------------------------------------------------- */
+
 interface ResultRoomHeatmapProps {
   startDate: string;
   endDate: string;
+
+  /** Dates on which the participant submitted their own task. */
   submissionDates: string[];
+
+  /** Dates on which the participant submitted their partner review. */
+  partnerReviewDates: string[];
 }
 
 export function ResultRoomHeatmap({
   startDate,
   endDate,
   submissionDates,
+  partnerReviewDates,
 }: ResultRoomHeatmapProps) {
   const weeks = buildHeatmapData({
     startDate,
     endDate,
     submissionDates,
+    partnerReviewDates,
   });
+
+  const days = flattenDays(weeks);
+
+  // Count only days where both activities were completed.
+  const qualifiedDays = days.filter((day) => day.submitted).length;
 
   return (
     <section className={`${GLASS} my-4 rounded-2xl p-4`}>
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-sm font-semibold">Your progress</h2>
+
         <span className="text-xs text-muted-foreground">
-          {submissionDates.length} submitted
+          {qualifiedDays} streak {qualifiedDays === 1 ? "day" : "days"}
         </span>
       </div>
 
@@ -212,7 +263,11 @@ export function ResultRoomHeatmap({
         {weeks.map((week, weekIndex) => (
           <div className="flex shrink-0 flex-col gap-2" key={weekIndex}>
             {week.map((cell, dayIndex) => (
-              <DayDisc cell={cell} key={cell?.date ?? `empty-${dayIndex}`} size="sm" />
+              <DayDisc
+                cell={cell}
+                key={cell?.date ?? `empty-${weekIndex}-${dayIndex}`}
+                size="sm"
+              />
             ))}
           </div>
         ))}

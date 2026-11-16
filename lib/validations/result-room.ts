@@ -1,8 +1,9 @@
 import { z } from "zod";
 
-/**
- * Participant access status inside a Result Room.
- */
+/* -------------------------------------------------------------------------- */
+/* Participant status                                                         */
+/* -------------------------------------------------------------------------- */
+
 export const resultRoomStatusSchema = z.enum([
   "pending",
   "active",
@@ -10,9 +11,10 @@ export const resultRoomStatusSchema = z.enum([
   "evicted",
 ]);
 
-/**
- * Basic authenticated user's profile information.
- */
+/* -------------------------------------------------------------------------- */
+/* Profile                                                                    */
+/* -------------------------------------------------------------------------- */
+
 export const resultRoomProfileSchema = z.object({
   id: z.string().uuid(),
   email: z.string().email().nullable(),
@@ -21,15 +23,16 @@ export const resultRoomProfileSchema = z.object({
   avatar_url: z.string().nullable(),
 });
 
-/**
- * Participant-specific information.
- */
+/* -------------------------------------------------------------------------- */
+/* Participant                                                               */
+/* -------------------------------------------------------------------------- */
+
 export const resultRoomParticipantSchema = z.object({
   id: z.string().uuid(),
   roomStatus: resultRoomStatusSchema,
   isAdmin: z.boolean(),
   name: z.string().nullable(),
-  email: z.email(),
+  email: z.string().email(),
   goal: z.string().nullable(),
   phone: z.string().nullable(),
   adminRole: z.string().nullable(),
@@ -37,23 +40,15 @@ export const resultRoomParticipantSchema = z.object({
   statusChangedAt: z.string().nullable(),
   graceSlotsUsed: z.number().int().nonnegative(),
   eviction_stage: z.string().nullable(),
+
+  // Permanently earned streak badge milestones.
+  streakBadges: z.array(z.number().int()).default([]),
 });
 
-/**
- * Raw room information returned by the API.
- *
- * IMPORTANT:
- * The API does NOT calculate:
- * - totalDays
- * - currentDay
- * - progressPercentage
- * - hasStarted
- * - hasEnded
- *
- * Those are calculated on the client by
- * calculate-dashboard-state.ts using the participant's
- * local calendar date.
- */
+/* -------------------------------------------------------------------------- */
+/* Room                                                                       */
+/* -------------------------------------------------------------------------- */
+
 export const resultRoomSchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
@@ -63,37 +58,71 @@ export const resultRoomSchema = z.object({
   endDate: z.string(),
 });
 
+/* -------------------------------------------------------------------------- */
+/* Today's activity                                                           */
+/* -------------------------------------------------------------------------- */
+
 export const resultRoomTodaySchema = z.object({
   date: z.string(),
   timezone: z.string(),
   submissionCompleted: z.boolean(),
   partnerReviewSubmitted: z.boolean(),
   partnerSubmissionSubmitted: z.boolean(),
+  reviewerReportSubmitted: z.boolean(),
 });
+
+/* -------------------------------------------------------------------------- */
+/* Partner information                                                        */
+/* -------------------------------------------------------------------------- */
 
 export const resultRoomPartnerSchema = z.object({
   id: z.string().uuid(),
   submissionSubmitted: z.boolean(),
 });
 
-/**
- * Only submission dates are returned for the dashboard heatmap.
- *
- * We intentionally do not return the complete submission records here.
- */
-export const resultRoomSubmissionActivitySchema = z.object({
-  dates: z.array(z.string()),
+export const resultRoomPartnerToReviewSchema = z.object({
+  id: z.string().uuid(),
+  submissionSubmitted: z.boolean(),
+  reportSubmitted: z.boolean(),
 });
+
+export const resultRoomReviewerSchema = z.object({
+  id: z.string().uuid(),
+  reportSubmitted: z.boolean(),
+});
+
+/* -------------------------------------------------------------------------- */
+/* Historical activity                                                        */
+/* -------------------------------------------------------------------------- */
+
+export const resultRoomSubmissionActivitySchema = z.object({
+  // Dates on which the participant submitted their own daily tasks.
+  dates: z.array(z.string()),
+
+  // Dates on which the participant submitted their partner reviews.
+  partnerReviewDates: z.array(z.string()),
+});
+
+/* -------------------------------------------------------------------------- */
+/* Fines                                                                       */
+/* -------------------------------------------------------------------------- */
 
 export const resultRoomFineSchema = z.object({
   id: z.string(),
   status: z.string(),
-  /** Original database value. Can be null. */
+
+  // Original database value. Can be null.
   dueAt: z.string().nullable(),
-  /** The deadline that is enforced (due_at, or created_at + 48h). */
+
+  // Enforced deadline: due_at, or created_at + 48 hours.
   effectiveDueAt: z.string(),
+
   isOverdue: z.boolean(),
 });
+
+/* -------------------------------------------------------------------------- */
+/* Accountability                                                             */
+/* -------------------------------------------------------------------------- */
 
 export const resultRoomAccountabilitySchema = z.object({
   hasViolation: z.boolean(),
@@ -103,33 +132,63 @@ export const resultRoomAccountabilitySchema = z.object({
   fines: z.array(resultRoomFineSchema).default([]),
 });
 
-/**
- * Raw dashboard response from the API.
- *
- * This is server state.
- *
- * Timeline/derived state is calculated separately on the client.
- */
+/* -------------------------------------------------------------------------- */
+/* Dashboard response                                                         */
+/* -------------------------------------------------------------------------- */
+
 export const resultRoomDashboardSchema = z.object({
   success: z.literal(true),
+
   profile: resultRoomProfileSchema.nullable(),
+
   participant: resultRoomParticipantSchema.nullable(),
+
   room: resultRoomSchema.nullable(),
+
   today: resultRoomTodaySchema,
+
+  // Retained for existing frontend consumers.
   partner: resultRoomPartnerSchema.nullable(),
+
+  // Explicit partner roles.
+  partnerToReview: resultRoomPartnerToReviewSchema.nullable(),
+
+  reviewer: resultRoomReviewerSchema.nullable(),
+
+  // Both histories are needed for streak calculations.
   submissionActivity: resultRoomSubmissionActivitySchema,
+
   accountability: resultRoomAccountabilitySchema,
 });
 
+/* -------------------------------------------------------------------------- */
+/* Inferred types                                                             */
+/* -------------------------------------------------------------------------- */
+
 export type ResultRoomStatus = z.infer<typeof resultRoomStatusSchema>;
+
 export type ResultRoomProfile = z.infer<typeof resultRoomProfileSchema>;
+
 export type ResultRoomParticipant = z.infer<typeof resultRoomParticipantSchema>;
+
 export type ResultRoom = z.infer<typeof resultRoomSchema>;
+
 export type ResultRoomToday = z.infer<typeof resultRoomTodaySchema>;
+
+export type ResultRoomPartner = z.infer<typeof resultRoomPartnerSchema>;
+
+export type ResultRoomPartnerToReview = z.infer<
+  typeof resultRoomPartnerToReviewSchema
+>;
+
+export type ResultRoomReviewer = z.infer<typeof resultRoomReviewerSchema>;
+
 export type ResultRoomSubmissionActivity = z.infer<
   typeof resultRoomSubmissionActivitySchema
 >;
+
 export type ResultRoomAccountability = z.infer<
   typeof resultRoomAccountabilitySchema
 >;
+
 export type ResultRoomDashboard = z.infer<typeof resultRoomDashboardSchema>;

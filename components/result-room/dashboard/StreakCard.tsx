@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildHeatmapData } from "@/lib/result-room/build-heatmap";
+import { STREAK_BADGES } from "@/lib/result-room/badges";
 import DayDisc from "./DayDisc";
 import ResponsiveSheet from "./ResponsiveSheet";
 import StreakCalendar from "./StreakCalendar";
@@ -18,23 +19,117 @@ interface StreakCardProps {
   startDate: string;
   endDate: string;
   submissionDates: string[];
+  partnerReviewDates: string[];
+  streakBadges: number[];
+  onStreakBadgesUpdated: (badges: number[]) => void;
+}
+
+interface StreakUpdateResponse {
+  success: boolean;
+  streakBadges: number[];
+  newlyEarned: number[];
 }
 
 export default function StreakCard({
   startDate,
   endDate,
   submissionDates,
+  partnerReviewDates,
+  streakBadges,
+  onStreakBadgesUpdated,
 }: StreakCardProps) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
 
+  // Prevent duplicate requests for the same streak/badge state.
+  const attemptedUpdates = useRef(new Set<string>());
+
   const weeks = useMemo(
-    () => buildHeatmapData({ startDate, endDate, submissionDates }),
-    [startDate, endDate, submissionDates],
+    () =>
+      buildHeatmapData({
+        startDate,
+        endDate,
+        submissionDates,
+        partnerReviewDates,
+      }),
+    [startDate, endDate, submissionDates, partnerReviewDates],
   );
+
   const days = useMemo(() => flattenDays(weeks), [weeks]);
+
+  // This remains the only streak calculation.
   const stats = useMemo(() => computeStats(days), [days]);
+
   const week = weeks[pickWeek(weeks)] ?? [];
+
+  // Check whether the current streak has reached an unearned milestone.
+  const eligibleBadge = useMemo(
+    () =>
+      STREAK_BADGES.find(
+        (badge) =>
+          stats.current >= badge.milestone &&
+          !streakBadges.includes(badge.milestone),
+      ) ?? null,
+    [stats.current, streakBadges],
+  );
+
+  // Persist newly earned badges only when a milestone is eligible.
+  useEffect(() => {
+    if (!eligibleBadge) return;
+
+    const updateKey = `${stats.current}:${streakBadges
+      .slice()
+      .sort((a, b) => a - b)
+      .join(",")}`;
+
+    if (attemptedUpdates.current.has(updateKey)) return;
+
+    attemptedUpdates.current.add(updateKey);
+
+    let cancelled = false;
+
+    async function updateStreakBadges() {
+      try {
+        const response = await fetch("/api/result-room/streak/update", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            currentStreak: stats.current,
+          }),
+        });
+
+        const result: StreakUpdateResponse = await response.json();
+
+        if (!response.ok || !result.success) {
+          throw new Error("Failed to update streak badges.");
+        }
+
+        if (cancelled) return;
+
+        onStreakBadgesUpdated(result.streakBadges);
+
+        if (result.newlyEarned.length > 0) {
+          console.log("New streak badges earned:", result.newlyEarned);
+        }
+      } catch (error) {
+        // Allow a future render to retry after a failed request.
+        attemptedUpdates.current.delete(updateKey);
+
+        if (!cancelled) {
+          console.error("Streak badge update failed:", error);
+        }
+      }
+    }
+
+    updateStreakBadges();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [eligibleBadge, stats.current, streakBadges, onStreakBadgesUpdated]);
 
   const finished = stats.hasStarted && stats.elapsed === stats.total;
 
@@ -67,6 +162,7 @@ export default function StreakCard({
           return (
             <div key={index} className="flex flex-col items-center gap-2">
               <DayDisc cell={cell} size="md" />
+
               <span
                 className={`text-xs font-medium ${
                   cell?.isToday ? "text-blue-700" : "text-neutral-500"
@@ -87,7 +183,7 @@ export default function StreakCard({
         aria-expanded={open}
         className="group relative mt-3 flex w-full items-center gap-3 overflow-hidden rounded-2xl border border-white/70 bg-gradient-to-b from-amber-200/95 to-amber-300/85 p-2.5 pr-3 text-left backdrop-blur-md shadow-[inset_0_2px_0_rgba(255,255,255,0.8),inset_0_-4px_0_rgba(217,119,6,0.22),0_14px_24px_-12px_rgba(217,119,6,0.7)] transition duration-150 hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-[inset_0_2px_0_rgba(255,255,255,0.8),inset_0_-1px_0_rgba(217,119,6,0.22),0_6px_12px_-8px_rgba(217,119,6,0.7)] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600"
       >
-        {/* glossy top sheen */}
+        {/* Glossy top sheen */}
         <span
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/45 to-transparent"
@@ -108,6 +204,7 @@ export default function StreakCard({
           <span className="block text-sm font-bold text-neutral-900">
             {title}
           </span>
+
           <span className="block text-xs text-neutral-800/80">{message}</span>
         </span>
 
@@ -123,6 +220,7 @@ export default function StreakCard({
         >
           <path d="M9 5l7 7-7 7" />
         </svg>
+
         <span className="sr-only">Open 90-day calendar</span>
       </button>
 
