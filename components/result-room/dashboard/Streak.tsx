@@ -14,6 +14,8 @@ import DayDisc from "./DayDisc";
 /** One calendar week, Monday first. Days outside the room are null. */
 export type HeatmapWeek = (HeatmapCell | null)[];
 
+export type { HeatmapCell };
+
 export type DayState = "submitted" | "today" | "missed" | "upcoming" | "empty";
 
 /* -------------------------------------------------------------------------- */
