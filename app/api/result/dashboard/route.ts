@@ -493,7 +493,7 @@ export async function GET(request: Request) {
           reportSubmitted: reviewerReportSubmitted,
         }
       : null;
-    console.log({ streak: participant.streak_badges });
+
     // 10. Return the dashboard response.
     return NextResponse.json(
       {

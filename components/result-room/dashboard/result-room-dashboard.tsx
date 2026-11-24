@@ -649,12 +649,14 @@ const ResultRoomDashboard = () => {
               />
 
               {/* Today's check-in */}
+              {/* Today's check-in */}
               <div className="mx-auto my-6 w-full">
                 <h2 className="mb-3 text-sm font-semibold text-neutral-900">
                   Today&apos;s Check-in
                 </h2>
 
                 <section className="grid gap-4 md:grid-cols-2">
+                  {/* 1. Always first */}
                   <TaskSubmissionCard
                     completed={dashboardData.today.submissionCompleted}
                     window={getWindowState(submissionDeadline)}
@@ -670,24 +672,30 @@ const ResultRoomDashboard = () => {
                     onEdit={() => setIsEditOpen(true)}
                   />
 
-                  <PartnerCheckCard
-                    completed={dashboardData.today.partnerReviewSubmitted}
-                    window={getWindowState(partnerReportDeadline)}
-                    countdown={
-                      partnerReportDeadline?.isOpen
-                        ? formatCountdown(
-                            partnerReportDeadline.millisecondsRemaining,
-                          )
-                        : null
-                    }
-                    onSubmit={openReportDialog}
-                    onView={() => setPartnerReportDialogOpen(true)}
-                    onEdit={() => setIsEditReportOpen(true)}
-                  />
+                  {/* 2. Mobile: second. md+: moves to a full-width row below the two cards */}
+                  <div className="md:order-3 md:col-span-2">
+                    <PartnerProfileCard date={today} />
+                  </div>
+
+                  {/* 3. Mobile: third. md+: sits beside the task card */}
+                  <div className="md:order-2">
+                    <PartnerCheckCard
+                      completed={dashboardData.today.partnerReviewSubmitted}
+                      window={getWindowState(partnerReportDeadline)}
+                      countdown={
+                        partnerReportDeadline?.isOpen
+                          ? formatCountdown(
+                              partnerReportDeadline.millisecondsRemaining,
+                            )
+                          : null
+                      }
+                      onSubmit={openReportDialog}
+                      onView={() => setPartnerReportDialogOpen(true)}
+                      onEdit={() => setIsEditReportOpen(true)}
+                    />
+                  </div>
                 </section>
               </div>
-
-              <PartnerProfileCard date={today} />
 
               <TimelinePair
                 slots={
